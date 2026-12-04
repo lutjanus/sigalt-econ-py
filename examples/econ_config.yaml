@@ -1,0 +1,37 @@
+# Example for: python -m sigalt_econ.montecarlo examples/econ_config.yaml
+# A seasonal wildlife-watching activity. Replace every number with your own sources
+# and cite them (keep a table of parameter, distribution and source in the paper).
+
+n: 20000
+seed: 42
+
+parameters:
+  season_days:     {dist: fixed, value: 120}
+  boats:           {dist: triangular, low: 150, mode: 200, high: 260}
+  trips_per_boat:  {dist: pert, low: 0.4, mode: 0.7, high: 0.9}     # trips per boat per day
+  tourists_per_trip: {dist: normal, mean: 8, sd: 1.5, low: 1, high: 10}
+  price_usd:       {dist: uniform, low: 120, high: 180}
+  daily_cap:       {dist: fixed, value: 2000}                      # regulatory limit (visitors/day)
+
+formulas:                       # evaluated in order; the last one is the target unless `target` is set
+  visitors_day: min(boats * trips_per_boat * tourists_per_trip, daily_cap)
+  visitors_season: visitors_day * season_days
+  revenue: visitors_season * price_usd
+target: revenue
+
+scenarios:
+  ssp126_proportional:
+    habitat_change: {dist: normal, mean: -0.10, sd: 0.05}          # proportional change in suitable area
+    response: proportional
+    elasticity: 1.0                                                # 10 % less habitat -> 10 % less demand
+  ssp585_threshold:
+    habitat_change: {dist: normal, mean: -0.45, sd: 0.10}
+    response: threshold
+    threshold: -0.5                                                # if loss exceeds 50 %…
+    drop: 0.6                                                      # …demand falls 60 %
+  shorter_season:
+    habitat_change: {dist: fixed, value: 0}
+    response: none
+    formulas:
+      season_short: season_days * 0.8
+    value: visitors_day * season_short * price_usd
